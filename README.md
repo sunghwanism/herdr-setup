@@ -1,6 +1,20 @@
 # herdr-setup
 
-Install [herdr](https://herdr.dev) with its agent skill, plugins and shortcuts in one line.
+Install [herdr](https://herdr.dev) with its agent skill, agent integrations, plugins and shortcuts in one line.
+
+## Before you start
+
+1. Install `git`. You do not need to sign in to GitHub.
+2. Install the coding agents you use, then sign in to each one:
+
+| Agent | Sign in |
+| --- | --- |
+| Claude Code | `claude auth login` |
+| Codex | `codex login` |
+| Antigravity CLI | run `agy` and follow the prompts |
+
+Run each agent once before the installer. An integration can only be installed after the agent has created its config directory.
+Agents are optional: any that are missing are skipped. If you add one later, run the installer again.
 
 ## Install
 
@@ -16,13 +30,14 @@ Windows (PowerShell or cmd)
 powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/sunghwanism/herdr-setup/main/install.ps1 | iex"
 ```
 
-`git` is required. You can run the installer again at any time; plugins and shortcuts you already have are skipped.
+You can run the installer again at any time; plugins and shortcuts you already have are skipped.
 Plugins are installed without a confirmation prompt (`--yes`), and each one runs the build script from its own repository.
 
 ## What gets installed
 
 - **herdr**: the latest stable version, from the official installer. An existing herdr is left as is.
 - **herdr skill**: in `~/.agents/skills/herdr` and `~/.claude/skills/herdr`.
+- **Agent integrations**: for Claude Code, Codex and Antigravity CLI, if they are installed. They add a hook to the agent's config so herdr can restore its conversations and name tabs after them.
 - **Plugins**: listed in [config/plugins.txt](config/plugins.txt).
 
 | Plugin | macOS / Linux | Windows |

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs herdr plus its agent skill, plugins and shortcuts on macOS and Linux.
+# Installs herdr plus its agent skill, integrations, plugins and shortcuts on macOS and Linux.
 #   curl -fsSL https://raw.githubusercontent.com/sunghwanism/herdr-setup/main/install.sh | sh
 #
 # HERDR_SETUP_NO_RUST=1   do not install Rust (herdr-board is skipped without cargo)
@@ -101,6 +101,22 @@ install_skill() {
     log "$claude"
 }
 
+# herdr needs the agent's config directory, which exists after its first run.
+install_integrations() {
+    step "Agent integrations"
+    for pair in claude:claude codex:codex antigravity-cli:agy; do
+        target="${pair%%:*}"; cmd="${pair#*:}"
+        if ! has "$cmd"; then
+            log "$target: '$cmd' not found, skipped"
+        elif herdr integration install "$target" </dev/null >"$TMP/integration.log" 2>&1; then
+            log "$target: installed"
+        else
+            warn "$target: $(cat "$TMP/integration.log")"
+            log "  run '$cmd' once, sign in, then: herdr integration install $target"
+        fi
+    done
+}
+
 ensure_cargo() {
     has cargo && return
     [ -d "$HOME/.cargo/bin" ] && PATH="$PATH:$HOME/.cargo/bin" && export PATH
@@ -192,6 +208,7 @@ main() {
     load_config_files
     install_herdr
     install_skill
+    install_integrations
     install_plugins
     install_keys
     if [ -n "$FAILED" ]; then

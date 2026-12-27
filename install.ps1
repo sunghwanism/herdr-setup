@@ -1,4 +1,4 @@
-# Installs herdr plus its agent skill, plugins and shortcuts on Windows.
+# Installs herdr plus its agent skill, integrations, plugins and shortcuts on Windows.
 #   powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/sunghwanism/herdr-setup/main/install.ps1 | iex"
 #
 # HERDR_SETUP_BASE_URL    where to fetch config/ from when not run from a clone
@@ -67,6 +67,16 @@
             [IO.File]::WriteAllText((Join-Path $dir "SKILL.md"), "$skill`n", $utf8)
             Write-Log $dir
         }
+    }
+
+    # herdr needs the agent's config directory, which exists after its first run.
+    Write-Step "Agent integrations"
+    foreach ($pair in @("claude", "claude"), @("codex", "codex"), @("antigravity-cli", "agy")) {
+        $target, $command = $pair
+        if (-not (Test-Command $command)) { Write-Log "${target}: '$command' not found, skipped"; continue }
+        Invoke-Herdr integration install $target | Out-Host
+        if ($LASTEXITCODE -eq 0) { Write-Log "${target}: installed" }
+        else { Write-Problem "${target}: run '$command' once, sign in, then: herdr integration install $target" }
     }
 
     Write-Step "Plugins"
