@@ -1,0 +1,7 @@
+# id | source (owner/repo[/subdir]) | git ref ("-" = default branch) | platforms
+annotate|plannotator/herdr-annotate/lite|-|macos,linux,windows
+herdr-board|nelsonPires5/herdr-board|v0.19.1|macos,linux
+herdr-file-viewer|smarzban/herdr-file-viewer|-|macos,linux,windows
+herdr-sidebar|alexarthurs/herdr-sidebar/plugins/herdr-sidebar|-|macos,linux,windows
+herdr.auto-title|kryptamine/herdr-auto-title|stable|macos,linux,windows
+persiyanov.reviewr|persiyanov/herdr-reviewr|-|macos,linux,windows

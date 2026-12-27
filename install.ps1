@@ -1,0 +1,134 @@
+# Installs herdr plus its agent skill, plugins and shortcuts on Windows.
+#   powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/sunghwanism/herdr-setup/main/install.ps1 | iex"
+#
+# HERDR_SETUP_BASE_URL    where to fetch config/ from when not run from a clone
+#
+# Keep this file ASCII: Windows PowerShell 5.1 misreads UTF-8 without a BOM.
+# Never call `exit` here: under `irm | iex` it would close the user's shell.
+
+& {
+    $ErrorActionPreference = "Stop"
+    $baseUrl = if ($env:HERDR_SETUP_BASE_URL) { $env:HERDR_SETUP_BASE_URL } else { "https://raw.githubusercontent.com/sunghwanism/herdr-setup/main" }
+    $config = if ($env:HERDR_CONFIG_PATH) { $env:HERDR_CONFIG_PATH } else { Join-Path $env:APPDATA "herdr\config.toml" }
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    $failed = @()
+
+    function Write-Step([string]$Text) { Write-Host "`n==> $Text" -ForegroundColor Cyan }
+    function Write-Log([string]$Text) { Write-Host "  $Text" }
+    function Write-Problem([string]$Text) { Write-Host "  ! $Text" -ForegroundColor Yellow }
+    function Test-Command([string]$Name) { [bool](Get-Command $Name -ErrorAction SilentlyContinue) }
+
+    function Get-SetupFile([string]$Name) {
+        if ($PSScriptRoot) {
+            $local = Join-Path (Join-Path $PSScriptRoot "config") $Name
+            if (Test-Path -LiteralPath $local) { return [IO.File]::ReadAllText($local) }
+        }
+        return [string](Invoke-RestMethod -UseBasicParsing "$baseUrl/config/$Name")
+    }
+
+    # Runs herdr and returns its stdout. Check $LASTEXITCODE afterwards.
+    function Invoke-Herdr {
+        $ErrorActionPreference = "Continue"   # 5.1 turns native stderr into errors
+        $previous = [Console]::OutputEncoding
+        try {
+            [Console]::OutputEncoding = $utf8
+            return ((& herdr @args) -join "`n")
+        } finally {
+            [Console]::OutputEncoding = $previous
+        }
+    }
+
+    if (-not (Test-Command git)) { throw "'git' is required: winget install Git.Git, then open a new terminal" }
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $plugins = Get-SetupFile "plugins.txt"
+    $keys = Get-SetupFile "keys.windows.toml"
+
+    Write-Step "herdr"
+    if (Test-Command herdr) {
+        Write-Log "already installed: $(Invoke-Herdr --version) (update with: herdr update)"
+    } else {
+        # A child process, because the official installer may call exit.
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "irm https://herdr.dev/install.ps1 | iex" | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw "herdr installation failed" }
+        $env:Path = [Environment]::GetEnvironmentVariable("Path", "User") + ";" + $env:Path
+        if (-not (Test-Command herdr)) { throw "herdr was installed but is not on PATH; open a new terminal and run this again" }
+    }
+
+    Write-Step "Agent skill"
+    $skill = Invoke-Herdr --skill
+    if ($LASTEXITCODE -ne 0 -or -not $skill) {
+        Write-Problem "this herdr cannot print its skill; run: herdr update"
+        $failed += "skill"
+    } else {
+        # Copies instead of links: symlinks need admin or developer mode on Windows.
+        foreach ($root in ".agents", ".claude") {
+            $dir = Join-Path $HOME "$root/skills/herdr"
+            New-Item -ItemType Directory -Force -Path $dir | Out-Null
+            [IO.File]::WriteAllText((Join-Path $dir "SKILL.md"), "$skill`n", $utf8)
+            Write-Log $dir
+        }
+    }
+
+    Write-Step "Plugins"
+    $listed = Invoke-Herdr plugin list --json
+    if ($LASTEXITCODE -ne 0) { throw "cannot list herdr plugins" }
+    $installed = @(($listed | ConvertFrom-Json).result.plugins | ForEach-Object { $_.plugin_id })
+    foreach ($line in $plugins -split "\r?\n") {
+        if (-not $line.Trim() -or $line.StartsWith("#")) { continue }
+        $id, $source, $ref, $platforms = $line.Trim() -split "\|"
+        if (($platforms -split ",") -notcontains "windows") { Write-Log "${id}: not available on Windows, skipped"; continue }
+        if ($installed -contains $id) { Write-Log "${id}: already installed"; continue }
+        Write-Log "${id}: installing"
+        $installArgs = @("plugin", "install", $source, "--yes")
+        if ($ref -ne "-") { $installArgs += @("--ref", $ref) }
+        Invoke-Herdr @installArgs | Out-Host
+        if ($LASTEXITCODE -ne 0) { Write-Problem "${id}: installation failed"; $failed += $id }
+    }
+
+    # Appends only the shortcuts whose key is not used yet; existing lines stay as they are.
+    Write-Step "Shortcuts"
+    $exists = Test-Path -LiteralPath $config
+    $current = if ($exists) { [IO.File]::ReadAllText($config) } else { "onboarding = false`n`n[experimental]`npane_history = false`n" }
+    $used = (($current -split "\r?\n" | Where-Object { $_ -notmatch '^\s*#' }) -join "`n").Replace("'", '"')
+    $added = @()
+    foreach ($block in ($keys -split '(?m)^(?=\[\[keys\.command\]\])' | Where-Object { $_ -match '^\[\[keys' })) {
+        $key = [regex]::Match($block, '(?m)^key = "([^"]+)"').Groups[1].Value
+        if ($used.Contains("`"$key`"")) { Write-Log "${key}: already in your config, left as is" }
+        else { $added += $block.Trim() }
+    }
+    if (-not $added) {
+        Write-Log "nothing to add"
+    } else {
+        $merged = $current.TrimEnd() + "`n`n" + ($added -join "`n`n") + "`n"
+        $candidate = Join-Path ([IO.Path]::GetTempPath()) "herdr-setup-$([guid]::NewGuid().ToString('N')).toml"
+        $previousPath = $env:HERDR_CONFIG_PATH
+        try {
+            [IO.File]::WriteAllText($candidate, $merged, $utf8)
+            $env:HERDR_CONFIG_PATH = $candidate
+            Invoke-Herdr config check | Out-Host
+            $valid = $LASTEXITCODE -eq 0
+        } finally {
+            $env:HERDR_CONFIG_PATH = $previousPath
+            Remove-Item -LiteralPath $candidate -Force -ErrorAction SilentlyContinue
+        }
+        if (-not $valid) {
+            Write-Problem "the merged config is not valid, $config was not changed"
+            $failed += "shortcuts"
+        } else {
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $config) | Out-Null
+            if ($exists) {
+                $backup = "$config.bak.$(Get-Date -Format yyyyMMddHHmmss)"
+                Copy-Item -LiteralPath $config -Destination $backup
+                Write-Log "backup: $backup"
+            }
+            [IO.File]::WriteAllText($config, $merged, $utf8)
+            Write-Log "added $($added.Count) shortcuts to $config"
+            $ErrorActionPreference = "Continue"
+            & herdr server reload-config *> $null   # no server running is fine
+            $ErrorActionPreference = "Stop"
+        }
+    }
+
+    if ($failed) { throw "finished with problems: $($failed -join ', '). Fix the messages above and run this again; finished parts are skipped." }
+    Write-Step "Done. Open a new terminal and start with: herdr"
+}

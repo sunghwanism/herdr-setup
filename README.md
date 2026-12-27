@@ -1,2 +1,78 @@
 # herdr-setup
-Download and setup essential plugin for herdr
+
+Install [herdr](https://herdr.dev) with its agent skill, plugins and shortcuts in one line.
+
+## Install
+
+macOS / Linux (including WSL)
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/sunghwanism/herdr-setup/main/install.sh | sh
+```
+
+Windows (PowerShell or cmd)
+
+```powershell
+powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/sunghwanism/herdr-setup/main/install.ps1 | iex"
+```
+
+`git` is required. You can run the installer again at any time; plugins and shortcuts you already have are skipped.
+Plugins are installed without a confirmation prompt (`--yes`), and each one runs the build script from its own repository.
+
+## What gets installed
+
+- **herdr**: the latest stable version, from the official installer. An existing herdr is left as is.
+- **herdr skill**: in `~/.agents/skills/herdr` and `~/.claude/skills/herdr`.
+- **Plugins**: listed in [config/plugins.txt](config/plugins.txt).
+
+| Plugin | macOS / Linux | Windows |
+| --- | --- | --- |
+| annotate | Yes | Yes |
+| herdr-board | Yes (built with Rust) | Not supported |
+| herdr-file-viewer | Yes | Yes |
+| herdr-sidebar | Yes | Yes |
+| herdr.auto-title | Yes | Yes |
+| persiyanov.reviewr | Yes | Yes |
+
+- **Shortcuts**: listed in [keys.unix.toml](config/keys.unix.toml) for macOS / Linux and [keys.windows.toml](config/keys.windows.toml) for Windows.
+
+| Key (`prefix` is `ctrl+b`) | Action |
+| --- | --- |
+| `prefix+f` / `prefix+shift+f` | Open the file viewer in a split / tab |
+| `prefix+d` / `prefix+alt+d` | Choose a directory and open it in a split / tab (macOS / Linux only) |
+| `prefix+y` | Toggle reviewr |
+| `prefix+a` | Annotate the selection |
+| `prefix+ctrl+v` | Paste annotations into the agent's prompt, then archive them |
+| `prefix+m` | Manage annotations |
+| `prefix+shift+a` | Copy all annotations |
+| `prefix+ctrl+a` | Copy all annotations, then archive them |
+| `prefix+ctrl+s` | Send all annotations to the agent immediately, then archive them |
+| `prefix+ctrl+p` | Sidebar quick open |
+| `prefix+shift+k` | Open herdr-board (macOS / Linux only) |
+
+If you already have a `config.toml`, the installer backs it up and adds only the shortcuts whose keys are free. Keys you already use are not changed.
+
+## Add an SSH machine
+
+The installer does not register machines. To add one, first check that `ssh` reaches it, then run this in a terminal:
+
+```sh
+ssh you@host
+herdr machine add you@host --label "Build machine"
+```
+
+`you@host` can also be a host name from your SSH config. If herdr is missing on the remote machine, it asks before installing it there.
+The machine then appears in the herdr sidebar.
+
+## Rust
+
+Building herdr-board needs Rust and a C compiler. If `cargo` is missing, the installer uses rustup to install Rust in `~/.cargo`.
+To avoid that, run the command below. Without `cargo`, only herdr-board is skipped, and the installer exits with code 1.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/sunghwanism/herdr-setup/main/install.sh | HERDR_SETUP_NO_RUST=1 sh
+```
+
+## Customize
+
+Edit the files in `config/` and push; the next install uses them. Running `./install.sh` or `.\install.ps1` from a clone uses your local files.
