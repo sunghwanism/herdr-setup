@@ -42,6 +42,7 @@
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $plugins = Get-SetupFile "plugins.txt"
     $keys = Get-SetupFile "keys.windows.toml"
+    $rule = Get-SetupFile "claude-multi-agent.md"
 
     Write-Step "herdr"
     if (Test-Command herdr) {
@@ -66,6 +67,30 @@
             New-Item -ItemType Directory -Force -Path $dir | Out-Null
             [IO.File]::WriteAllText((Join-Path $dir "SKILL.md"), "$skill`n", $utf8)
             Write-Log $dir
+        }
+    }
+
+    # Appends the multi-agent rule to Claude Code's user memory, once.
+    Write-Step "Claude Code multi-agent rule"
+    if (-not (Test-Command claude)) {
+        Write-Log "'claude' not found, skipped"
+    } else {
+        $claudeDir = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { Join-Path $HOME ".claude" }
+        $memory = Join-Path $claudeDir "CLAUDE.md"
+        $heading = ($rule -split "\r?\n")[0]
+        $old = if (Test-Path -LiteralPath $memory) { [IO.File]::ReadAllText($memory, $utf8) } else { "" }
+        if ($old.Contains($heading)) {
+            Write-Log "already in $memory, left as is"
+        } else {
+            New-Item -ItemType Directory -Force -Path $claudeDir | Out-Null
+            if ($old) {
+                $backup = "$memory.bak.$(Get-Date -Format yyyyMMddHHmmss)"
+                Copy-Item -LiteralPath $memory -Destination $backup
+                Write-Log "backup: $backup"
+                $old = $old.TrimEnd() + "`n`n"
+            }
+            [IO.File]::WriteAllText($memory, $old + $rule, $utf8)
+            Write-Log "added to $memory"
         }
     }
 

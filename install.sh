@@ -46,7 +46,7 @@ load_config_files() {
     case "$0" in
         *install.sh) [ -f "$0" ] && src="$(cd "$(dirname "$0")" && pwd)/config" ;;
     esac
-    for f in plugins.txt keys.unix.toml; do
+    for f in plugins.txt keys.unix.toml claude-multi-agent.md; do
         if [ -n "$src" ] && [ -f "$src/$f" ]; then
             cp "$src/$f" "$TMP/$f"
         else
@@ -99,6 +99,31 @@ install_skill() {
     fi
     log "$shared"
     log "$claude"
+}
+
+# Appends the multi-agent rule to Claude Code's user memory, once.
+install_claude_rule() {
+    step "Claude Code multi-agent rule"
+    if ! has claude; then
+        log "'claude' not found, skipped"
+        return
+    fi
+    dir="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+    memory="$dir/CLAUDE.md"
+    heading="$(head -n 1 "$TMP/claude-multi-agent.md")"
+    if grep -qF "$heading" "$memory" 2>/dev/null; then
+        log "already in $memory, left as is"
+        return
+    fi
+    mkdir -p "$dir"
+    if [ -s "$memory" ]; then
+        backup="$memory.bak.$(date +%Y%m%d%H%M%S)"
+        cp "$memory" "$backup"
+        log "backup: $backup"
+        echo >> "$memory"
+    fi
+    cat "$TMP/claude-multi-agent.md" >> "$memory"
+    log "added to $memory"
 }
 
 # herdr needs the agent's config directory, which exists after its first run.
@@ -208,6 +233,7 @@ main() {
     load_config_files
     install_herdr
     install_skill
+    install_claude_rule
     install_integrations
     install_plugins
     install_keys

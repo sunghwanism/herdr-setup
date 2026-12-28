@@ -46,6 +46,7 @@ Plugins are installed without a confirmation prompt (`--yes`), and each one runs
 
 - **herdr**: the latest stable version, from the official installer, only if it is missing. An existing herdr is left as is.
 - **herdr skill**: in `~/.agents/skills/herdr` and `~/.claude/skills/herdr`.
+- **Claude Code multi-agent rule**: [claude-multi-agent.md](config/claude-multi-agent.md) is appended to `~/.claude/CLAUDE.md`, if `claude` is installed. Inside herdr, Claude then starts agents in split panes when you ask for multiple agents. An existing file is backed up, and the rule is not added twice. It applies to every project; delete the section to turn it off.
 - **Agent integrations**: for Claude Code, Codex and Antigravity CLI, if they are installed. They add a hook to the agent's config so herdr can restore its conversations and name tabs after them.
 - **Plugins**: listed in [config/plugins.txt](config/plugins.txt).
 
