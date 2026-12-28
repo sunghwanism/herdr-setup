@@ -56,15 +56,15 @@ load_config_files() {
 }
 
 persist_path() {
-    case ":$PATH:" in *":$BIN_DIR:"*) return ;; esac
+    case ":$PATH:" in *":$BIN_DIR:"*) return 0 ;; esac
     PATH="$BIN_DIR:$PATH"; export PATH
     case "${SHELL:-}" in
         */zsh)  rc="${ZDOTDIR:-$HOME}/.zshrc" ;;
         */bash) rc="$HOME/.bashrc" ;;
-        *) warn "add $BIN_DIR to your PATH"; return ;;
+        *) warn "add $BIN_DIR to your PATH"; return 0 ;;
     esac
     line="export PATH=\"$BIN_DIR:\$PATH\""
-    grep -qxF "$line" "$rc" 2>/dev/null && return
+    grep -qxF "$line" "$rc" 2>/dev/null && return 0
     printf '\n# herdr\n%s\n' "$line" >> "$rc"
     log "added $BIN_DIR to PATH in $rc (open a new terminal to pick it up)"
 }

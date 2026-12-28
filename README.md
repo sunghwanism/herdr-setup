@@ -2,7 +2,7 @@
 
 Install [herdr](https://herdr.dev) with its agent skill, agent integrations, plugins and shortcuts in one line.
 
-## Before you start
+## 1. Before you start
 
 1. Install `git`. You do not need to sign in to GitHub.
 2. Install the coding agents you use, then sign in to each one:
@@ -16,18 +16,27 @@ Install [herdr](https://herdr.dev) with its agent skill, agent integrations, plu
 Run each agent once before the installer. An integration can only be installed after the agent has created its config directory.
 Agents are optional: any that are missing are skipped. If you add one later, run the installer again.
 
-## Install
+## 2. Install
+
+Clone the repository first.
+
+```sh
+git clone https://github.com/sunghwanism/herdr-setup.git
+cd herdr-setup
+```
+
+Then run the installer from the clone.
 
 macOS / Linux (including WSL)
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/sunghwanism/herdr-setup/main/install.sh | sh
+./install.sh
 ```
 
-Windows (PowerShell or cmd)
+Windows (PowerShell)
 
 ```powershell
-powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/sunghwanism/herdr-setup/main/install.ps1 | iex"
+powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
 You can run the installer again at any time; plugins and shortcuts you already have are skipped.
@@ -35,7 +44,7 @@ Plugins are installed without a confirmation prompt (`--yes`), and each one runs
 
 ## What gets installed
 
-- **herdr**: the latest stable version, from the official installer. An existing herdr is left as is.
+- **herdr**: the latest stable version, from the official installer, only if it is missing. An existing herdr is left as is.
 - **herdr skill**: in `~/.agents/skills/herdr` and `~/.claude/skills/herdr`.
 - **Agent integrations**: for Claude Code, Codex and Antigravity CLI, if they are installed. They add a hook to the agent's config so herdr can restore its conversations and name tabs after them.
 - **Plugins**: listed in [config/plugins.txt](config/plugins.txt).
@@ -85,9 +94,9 @@ Building herdr-board needs Rust and a C compiler. If `cargo` is missing, the ins
 To avoid that, run the command below. Without `cargo`, only herdr-board is skipped, and the installer exits with code 1.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/sunghwanism/herdr-setup/main/install.sh | HERDR_SETUP_NO_RUST=1 sh
+HERDR_SETUP_NO_RUST=1 ./install.sh
 ```
 
 ## Customize
 
-Edit the files in `config/` and push; the next install uses them. Running `./install.sh` or `.\install.ps1` from a clone uses your local files.
+Edit the files in `config/`, then run `./install.sh` or `.\install.ps1` again. The installer uses the local files in your clone.
