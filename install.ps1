@@ -1,4 +1,4 @@
-# Installs herdr plus its agent skill, integrations, plugins and shortcuts on Windows.
+# Installs herdr plus its agent skill, integrations, plugins, shortcuts and graphify on Windows.
 #   powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/sunghwanism/herdr-setup/main/install.ps1 | iex"
 #
 # HERDR_SETUP_BASE_URL    where to fetch config/ from when not run from a clone
@@ -163,6 +163,51 @@
             $ErrorActionPreference = "Stop"
         }
     }
+
+    # Installs the graphify CLI, then its skill for each agent found (user-wide, not in this directory).
+    Write-Step "graphify"
+    $ErrorActionPreference = "Continue"   # uv and graphify write progress to stderr
+    if (Test-Command graphify) {
+        Write-Log "already installed: $(& graphify --version) (update with: uv tool upgrade graphifyy)"
+    } else {
+        if (-not (Test-Command uv)) {
+            Write-Log "installing uv (needed to install graphify)"
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "irm https://astral.sh/uv/install.ps1 | iex" | Out-Host
+            $env:Path = "$HOME\.local\bin;" + $env:Path
+        }
+        if (Test-Command uv) {
+            # The PyPI package is graphifyy (double y); the command is graphify.
+            & uv tool install graphifyy | Out-Host
+            $bin = & uv tool dir --bin
+            if (($env:Path -split ";") -notcontains $bin) {
+                & uv tool update-shell | Out-Host
+                $env:Path = "$bin;" + $env:Path
+            }
+        }
+    }
+    if (-not (Test-Command graphify)) {
+        Write-Problem "graphify: installation failed"
+        $failed += "graphify"
+    } else {
+        foreach ($pair in @("claude", "claude"), @("codex", "codex"), @("antigravity", "agy")) {
+            $target, $command = $pair
+            if (-not (Test-Command $command)) { Write-Log "${target}: '$command' not found, skipped"; continue }
+            # For Claude Code, graphify also adds a section to CLAUDE.md.
+            if ($target -eq "claude") {
+                $claudeDir = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { Join-Path $HOME ".claude" }
+                $memory = Join-Path $claudeDir "CLAUDE.md"
+                if ((Test-Path -LiteralPath $memory) -and ([IO.File]::ReadAllText($memory, $utf8) -notmatch '(?m)^# graphify\r?$')) {
+                    $backup = "$memory.bak.$(Get-Date -Format yyyyMMddHHmmss).graphify"
+                    Copy-Item -LiteralPath $memory -Destination $backup
+                    Write-Log "backup: $backup"
+                }
+            }
+            & graphify install --platform $target | Out-Host
+            if ($LASTEXITCODE -eq 0) { Write-Log "${target}: skill installed" }
+            else { Write-Problem "${target}: run: graphify install --platform $target"; $failed += "graphify-$target" }
+        }
+    }
+    $ErrorActionPreference = "Stop"
 
     if ($failed) { throw "finished with problems: $($failed -join ', '). Fix the messages above and run this again; finished parts are skipped." }
     Write-Step "Done. Open a new terminal and start with: herdr"

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs herdr plus its agent skill, integrations, plugins and shortcuts on macOS and Linux.
+# Installs herdr plus its agent skill, integrations, plugins, shortcuts and graphify on macOS and Linux.
 #   curl -fsSL https://raw.githubusercontent.com/sunghwanism/herdr-setup/main/install.sh | sh
 #
 # HERDR_SETUP_NO_RUST=1   do not install Rust (herdr-board is skipped without cargo)
@@ -142,6 +142,53 @@ install_integrations() {
     done
 }
 
+ensure_uv() {
+    has uv && return
+    log "installing uv (needed to install graphify)"
+    curl --proto '=https' --tlsv1.2 -fsSL https://astral.sh/uv/install.sh -o "$TMP/uv-install.sh" || return 1
+    sh "$TMP/uv-install.sh" </dev/null || return 1
+    PATH="$HOME/.local/bin:$PATH"; export PATH
+    has uv
+}
+
+# Installs the graphify CLI, then its skill for each agent found (user-wide, not in this directory).
+install_graphify() {
+    step "graphify"
+    if has graphify; then
+        log "already installed: $(graphify --version </dev/null) (update with: uv tool upgrade graphifyy)"
+    else
+        # The PyPI package is graphifyy (double y); the command is graphify.
+        ensure_uv && uv tool install graphifyy </dev/null || {
+            warn "graphify: installation failed"
+            FAILED="$FAILED graphify"; return
+        }
+        bin="$(uv tool dir --bin </dev/null)"
+        case ":$PATH:" in
+            *":$bin:"*) ;;
+            *)
+                uv tool update-shell </dev/null || warn "add $bin to your PATH"
+                PATH="$bin:$PATH"; export PATH ;;
+        esac
+    fi
+    for pair in claude:claude codex:codex antigravity:agy; do
+        target="${pair%%:*}"; cmd="${pair#*:}"
+        has "$cmd" || { log "$target: '$cmd' not found, skipped"; continue; }
+        # For Claude Code, graphify also adds a section to CLAUDE.md.
+        memory="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/CLAUDE.md"
+        if [ "$target" = claude ] && [ -s "$memory" ] && ! grep -qx '# graphify' "$memory"; then
+            backup="$memory.bak.$(date +%Y%m%d%H%M%S).graphify"
+            cp "$memory" "$backup"
+            log "backup: $backup"
+        fi
+        if graphify install --platform "$target" </dev/null >"$TMP/graphify.log" 2>&1; then
+            log "$target: skill installed"
+        else
+            warn "$target: $(cat "$TMP/graphify.log")"
+            FAILED="$FAILED graphify-$target"
+        fi
+    done
+}
+
 ensure_cargo() {
     has cargo && return
     [ -d "$HOME/.cargo/bin" ] && PATH="$PATH:$HOME/.cargo/bin" && export PATH
@@ -237,6 +284,7 @@ main() {
     install_integrations
     install_plugins
     install_keys
+    install_graphify
     if [ -n "$FAILED" ]; then
         step "Finished with problems:$FAILED"
         log "fix the messages above and run this again; finished parts are skipped"

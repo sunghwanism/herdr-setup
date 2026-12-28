@@ -1,6 +1,6 @@
 # herdr-setup
 
-Install [herdr](https://herdr.dev) with its agent skill, agent integrations, plugins and shortcuts in one line.
+Install [herdr](https://herdr.dev) with its agent skill, agent integrations, plugins, shortcuts and [graphify](https://github.com/Graphify-Labs/graphify) in one line.
 
 ## 1. Before you start
 
@@ -48,6 +48,7 @@ Plugins are installed without a confirmation prompt (`--yes`), and each one runs
 - **herdr skill**: in `~/.agents/skills/herdr` and `~/.claude/skills/herdr`.
 - **Claude Code multi-agent rule**: [claude-multi-agent.md](config/claude-multi-agent.md) is appended to `~/.claude/CLAUDE.md`, if `claude` is installed. Inside herdr, Claude then starts agents in split panes when you ask for multiple agents. An existing file is backed up, and the rule is not added twice. It applies to every project; delete the section to turn it off.
 - **Agent integrations**: for Claude Code, Codex and Antigravity CLI, if they are installed. They add a hook to the agent's config so herdr can restore its conversations and name tabs after them.
+- **graphify**: turns a folder of code and documents into a knowledge graph. The `graphifyy` package (double y) is installed with `uv tool install`, only if `graphify` is missing; if `uv` is missing, its official installer runs first. The `/graphify` skill (`$graphify` in Codex) is then added to your user directory for Claude Code, Codex and Antigravity CLI, if they are installed. For Claude Code, graphify also adds a short section to `~/.claude/CLAUDE.md`; an existing file is backed up first. Running the installer again refreshes the skill. To update graphify itself, run `uv tool upgrade graphifyy`.
 - **Plugins**: listed in [config/plugins.txt](config/plugins.txt).
 
 | Plugin | macOS / Linux | Windows |
